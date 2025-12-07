@@ -1,25 +1,34 @@
-import { openai } from "@ai-sdk/openai";
-import {
-  streamText,
-  convertToModelMessages,
-  type UIMessage,
-} from "ai";
+import { convertToModelMessages, streamText } from "ai";
+import { createOpenAI } from "@ai-sdk/openai";
+
+export const maxDuration = 30;
+
+// Create an OpenAI-compatible client for Ollama
+const ollama = createOpenAI({
+  apiKey: "ollama",
+  baseURL: "http://localhost:11434/v1",
+});
 
 export async function POST(req: Request) {
-  const { messages }: { messages: UIMessage[] } = await req.json();
-
-  const result = streamText({
-    model: openai.responses("gpt-5-nano"),
-    messages: convertToModelMessages(messages),
-    providerOptions: {
-      openai: {
-        reasoningEffort: "low",
-        reasoningSummary: "auto",
-      },
-    },
-  });
-
-  return result.toUIMessageStreamResponse({
-    sendReasoning: true,
-  });
+  try {
+    const { messages } = await req.json();
+    console.log("Received messages:", messages);
+    
+    const result = streamText({
+      model: ollama("llama2"),
+      messages: convertToModelMessages(messages),
+    });
+    
+    return result.toUIMessageStreamResponse();
+  } catch (error) {
+    console.error("API Error:", error);
+    const errorMessage = error instanceof Error ? error.message : "Unknown error";
+    return new Response(
+      JSON.stringify({ error: errorMessage }),
+      {
+        status: 500,
+        headers: { "Content-Type": "application/json" },
+      }
+    );
+  }
 }
